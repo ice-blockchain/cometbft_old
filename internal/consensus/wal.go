@@ -11,14 +11,14 @@ import (
 
 	"github.com/cosmos/gogoproto/proto"
 
-	cmtcons "github.com/cometbft/cometbft/api/cometbft/consensus/v1"
-	auto "github.com/cometbft/cometbft/internal/autofile"
-	cmtos "github.com/cometbft/cometbft/internal/os"
-	cmtjson "github.com/cometbft/cometbft/libs/json"
-	"github.com/cometbft/cometbft/libs/log"
-	"github.com/cometbft/cometbft/libs/service"
-	cmterrors "github.com/cometbft/cometbft/types/errors"
-	cmttime "github.com/cometbft/cometbft/types/time"
+	cmtcons "github.com/ice-blockchain/cometbft/api/cometbft/consensus/v1"
+	auto "github.com/ice-blockchain/cometbft/internal/autofile"
+	cmtos "github.com/ice-blockchain/cometbft/internal/os"
+	cmtjson "github.com/ice-blockchain/cometbft/libs/json"
+	"github.com/ice-blockchain/cometbft/libs/log"
+	"github.com/ice-blockchain/cometbft/libs/service"
+	cmterrors "github.com/ice-blockchain/cometbft/types/errors"
+	cmttime "github.com/ice-blockchain/cometbft/types/time"
 )
 
 const (
@@ -106,6 +106,19 @@ func NewWAL(walFile string, groupOptions ...func(*auto.Group)) (*BaseWAL, error)
 	}
 	wal.BaseService = *service.NewBaseService(nil, "baseWAL", wal)
 	return wal, nil
+}
+
+// NewWALWithParams creates a BaseWAL pointer with provided parameters
+func NewWALWithParams(
+	group *auto.Group,
+	enc *WALEncoder,
+	flushInterval time.Duration,
+) *BaseWAL {
+	return &BaseWAL{
+		group:         group,
+		enc:           enc,
+		flushInterval: flushInterval,
+	}
 }
 
 // SetFlushInterval allows us to override the periodic flush interval for the WAL.
@@ -311,7 +324,7 @@ func (enc *WALEncoder) Encode(v *TimedWALMessage) error {
 
 	data, err := proto.Marshal(&pv)
 	if err != nil {
-		panic(fmt.Errorf("encode timed wall message failure: %w", err))
+		panic(fmt.Errorf("encode timed wal message failure: %w", err))
 	}
 
 	crc := crc32.Checksum(data, crc32c)

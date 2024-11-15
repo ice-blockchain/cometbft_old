@@ -3,9 +3,9 @@ package txindex
 import (
 	"context"
 
-	"github.com/cometbft/cometbft/libs/service"
-	"github.com/cometbft/cometbft/state/indexer"
-	"github.com/cometbft/cometbft/types"
+	"github.com/ice-blockchain/cometbft/libs/service"
+	"github.com/ice-blockchain/cometbft/state/indexer"
+	"github.com/ice-blockchain/cometbft/types"
 )
 
 // XXX/TODO: These types should be moved to the indexer package.
@@ -128,4 +128,14 @@ func (is *IndexerService) OnStop() {
 	if is.eventBus.IsRunning() {
 		_ = is.eventBus.UnsubscribeAll(context.Background(), subscriber)
 	}
+}
+
+// GetTxIndexer returns the injected tx.TxIndexer instance
+func (is *IndexerService) GetTxIndexer() TxIndexer {
+	return is.txIdxr
+}
+
+// GetBlockIndexer returns the injected indexer.BlockIndexer instance
+func (is *IndexerService) GetBlockIndexer() indexer.BlockIndexer {
+	return is.blockIdxr
 }

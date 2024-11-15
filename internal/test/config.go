@@ -5,8 +5,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/cometbft/cometbft/config"
-	cmtos "github.com/cometbft/cometbft/internal/os"
+	"github.com/ice-blockchain/cometbft/config"
+	cmtos "github.com/ice-blockchain/cometbft/internal/os"
 )
 
 func ResetTestRoot(testName string) *config.Config {
@@ -32,8 +32,6 @@ func resetTestRoot(testName string, chainID string, overwritePrivKey bool) *conf
 
 	baseConfig := config.DefaultBaseConfig()
 	genesisFilePath := filepath.Join(rootDir, baseConfig.Genesis)
-	privKeyFilePath := filepath.Join(rootDir, baseConfig.PrivValidatorKey)
-	privStateFilePath := filepath.Join(rootDir, baseConfig.PrivValidatorState)
 
 	if !cmtos.FileExists(genesisFilePath) {
 		if chainID == "" {
@@ -42,13 +40,30 @@ func resetTestRoot(testName string, chainID string, overwritePrivKey bool) *conf
 		testGenesis := fmt.Sprintf(testGenesisFmt, chainID)
 		cmtos.MustWriteFile(genesisFilePath, []byte(testGenesis), 0o644)
 	}
+
 	if overwritePrivKey {
-		cmtos.MustWriteFile(privKeyFilePath, []byte(testPrivValidatorKey), 0o644)
+		ResetTestPrivValidator(rootDir, baseConfig)
+	} else {
+		// We always overwrite at least the state
+		privStateFilePath := filepath.Join(rootDir, baseConfig.PrivValidatorState)
+		cmtos.MustWriteFile(privStateFilePath, []byte(testPrivValidatorState), 0o644)
 	}
-	cmtos.MustWriteFile(privStateFilePath, []byte(testPrivValidatorState), 0o644)
 
 	config := config.TestConfig().SetRoot(rootDir)
 	return config
+}
+
+func ResetTestPrivValidator(rootDir string, conf config.BaseConfig) {
+	privKeyFilePath := filepath.Join(rootDir, conf.PrivValidatorKey)
+	privStateFilePath := filepath.Join(rootDir, conf.PrivValidatorState)
+
+	cmtos.MustWriteFile(privKeyFilePath, []byte(testPrivValidatorKey), 0o644)
+	cmtos.MustWriteFile(privStateFilePath, []byte(testPrivValidatorState), 0o644)
+}
+
+func ResetTestPrivValidatorFiles(privKeyFilePath string, privStateFilePath string) {
+	cmtos.MustWriteFile(privKeyFilePath, []byte(testPrivValidatorKey), 0o644)
+	cmtos.MustWriteFile(privStateFilePath, []byte(testPrivValidatorState), 0o644)
 }
 
 var testGenesisFmt = `{

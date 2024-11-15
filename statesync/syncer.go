@@ -7,16 +7,16 @@ import (
 	"fmt"
 	"time"
 
-	abci "github.com/cometbft/cometbft/abci/types"
-	ssproto "github.com/cometbft/cometbft/api/cometbft/statesync/v1"
-	"github.com/cometbft/cometbft/config"
-	"github.com/cometbft/cometbft/libs/log"
-	cmtsync "github.com/cometbft/cometbft/libs/sync"
-	"github.com/cometbft/cometbft/light"
-	"github.com/cometbft/cometbft/p2p"
-	"github.com/cometbft/cometbft/proxy"
-	sm "github.com/cometbft/cometbft/state"
-	"github.com/cometbft/cometbft/types"
+	abci "github.com/ice-blockchain/cometbft/abci/types"
+	ssproto "github.com/ice-blockchain/cometbft/api/cometbft/statesync/v1"
+	"github.com/ice-blockchain/cometbft/config"
+	"github.com/ice-blockchain/cometbft/libs/log"
+	cmtsync "github.com/ice-blockchain/cometbft/libs/sync"
+	"github.com/ice-blockchain/cometbft/light"
+	"github.com/ice-blockchain/cometbft/p2p"
+	"github.com/ice-blockchain/cometbft/proxy"
+	sm "github.com/ice-blockchain/cometbft/state"
+	"github.com/ice-blockchain/cometbft/types"
 )
 
 const (
@@ -51,6 +51,9 @@ var (
 // sync all snapshots in the pool (pausing to discover new ones), or Sync() to sync a specific
 // snapshot. Snapshots and chunks are fed via AddSnapshot() and AddChunk() as appropriate.
 type syncer struct {
+	// ChainID contains the statesync'd chain identifier (multiplex)
+	ChainID string
+
 	logger        log.Logger
 	stateProvider StateProvider
 	conn          proxy.AppConnSnapshot
@@ -72,8 +75,9 @@ func newSyncer(
 	connQuery proxy.AppConnQuery,
 	stateProvider StateProvider,
 	tempDir string,
+	syncerOptions ...func(*syncer),
 ) *syncer {
-	return &syncer{
+	s := &syncer{
 		logger:        logger,
 		stateProvider: stateProvider,
 		conn:          conn,
@@ -82,6 +86,20 @@ func newSyncer(
 		tempDir:       tempDir,
 		chunkFetchers: cfg.ChunkFetchers,
 		retryTimeout:  cfg.ChunkRequestTimeout,
+	}
+
+	// permits populating ChainID
+	for _, option := range syncerOptions {
+		option(s)
+	}
+
+	return s
+}
+
+// syncerWithChainID sets the ChainID of a statesync syncer.
+func syncerWithChainID(chainId string) func(*syncer) {
+	return func(s *syncer) {
+		s.ChainID = chainId
 	}
 }
 
@@ -321,7 +339,12 @@ func (s *syncer) Sync(snapshot *snapshot, chunks *chunkQueue) (sm.State, *types.
 func (s *syncer) offerSnapshot(snapshot *snapshot) error {
 	s.logger.Info("Offering snapshot to ABCI app", "height", snapshot.Height,
 		"format", snapshot.Format, "hash", log.NewLazySprintf("%X", snapshot.Hash))
-	resp, err := s.conn.OfferSnapshot(context.TODO(), &abci.OfferSnapshotRequest{
+
+	// Inject the ChainID for access in ABCI
+	ctx := context.TODO()
+	ctx = context.WithValue(ctx, "ChainID", s.ChainID)
+
+	resp, err := s.conn.OfferSnapshot(ctx, &abci.OfferSnapshotRequest{
 		Snapshot: &abci.Snapshot{
 			Height:   snapshot.Height,
 			Format:   snapshot.Format,
@@ -363,7 +386,11 @@ func (s *syncer) applyChunks(chunks *chunkQueue) error {
 			return fmt.Errorf("failed to fetch chunk: %w", err)
 		}
 
-		resp, err := s.conn.ApplySnapshotChunk(context.TODO(), &abci.ApplySnapshotChunkRequest{
+		// Inject the ChainID for access in ABCI
+		ctx := context.TODO()
+		ctx = context.WithValue(ctx, "ChainID", s.ChainID)
+
+		resp, err := s.conn.ApplySnapshotChunk(ctx, &abci.ApplySnapshotChunkRequest{
 			Index:  chunk.Index,
 			Chunk:  chunk.Chunk,
 			Sender: string(chunk.Sender),
@@ -477,7 +504,11 @@ func (s *syncer) requestChunk(snapshot *snapshot, chunk uint32) {
 
 // verifyApp verifies the sync, checking the app hash, last block height and app version.
 func (s *syncer) verifyApp(snapshot *snapshot, appVersion uint64) error {
-	resp, err := s.connQuery.Info(context.TODO(), proxy.InfoRequest)
+	// Inject the ChainID for access in ABCI
+	ctx := context.TODO()
+	ctx = context.WithValue(ctx, "ChainID", s.ChainID)
+
+	resp, err := s.connQuery.Info(ctx, proxy.InfoRequest)
 	if err != nil {
 		return fmt.Errorf("failed to query ABCI app for appHash: %w", err)
 	}

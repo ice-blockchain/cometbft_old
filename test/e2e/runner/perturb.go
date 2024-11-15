@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/cometbft/cometbft/libs/log"
-	rpctypes "github.com/cometbft/cometbft/rpc/core/types"
-	e2e "github.com/cometbft/cometbft/test/e2e/pkg"
-	"github.com/cometbft/cometbft/test/e2e/pkg/infra"
-	"github.com/cometbft/cometbft/test/e2e/pkg/infra/docker"
+	"github.com/ice-blockchain/cometbft/libs/log"
+	rpctypes "github.com/ice-blockchain/cometbft/rpc/core/types"
+	e2e "github.com/ice-blockchain/cometbft/test/e2e/pkg"
+	"github.com/ice-blockchain/cometbft/test/e2e/pkg/infra"
+	"github.com/ice-blockchain/cometbft/test/e2e/pkg/infra/docker"
 )
 
 // Perturbs a running testnet.
@@ -64,6 +64,10 @@ func PerturbNode(ctx context.Context, node *e2e.Node, perturbation e2e.Perturbat
 		}
 		if node.PersistInterval == 0 {
 			timeout *= 5
+		} else {
+			// still need to give some extra time to the runner
+			// to wait for the node to restart when killing
+			timeout *= 2
 		}
 
 	case e2e.PerturbationPause:

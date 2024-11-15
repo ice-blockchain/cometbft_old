@@ -4,11 +4,12 @@ import (
 	"os"
 	"path/filepath"
 
-	cmd "github.com/cometbft/cometbft/cmd/cometbft/commands"
-	"github.com/cometbft/cometbft/cmd/cometbft/commands/debug"
-	cfg "github.com/cometbft/cometbft/config"
-	"github.com/cometbft/cometbft/libs/cli"
-	nm "github.com/cometbft/cometbft/node"
+	cmd "github.com/ice-blockchain/cometbft/cmd/cometbft/commands"
+	"github.com/ice-blockchain/cometbft/cmd/cometbft/commands/debug"
+	cfg "github.com/ice-blockchain/cometbft/config"
+	"github.com/ice-blockchain/cometbft/libs/cli"
+	mx "github.com/ice-blockchain/cometbft/multiplex"
+	nm "github.com/ice-blockchain/cometbft/node"
 )
 
 func main() {
@@ -44,6 +45,10 @@ func main() {
 
 	// Create & start node
 	rootCmd.AddCommand(cmd.NewRunNodeCmd(nodeFunc))
+
+	// Create & start nodes multiplex
+	mxNodeFunc := mx.DefaultNewNodesMultiplex
+	rootCmd.AddCommand(cmd.NewRunMultiplexCmd(mxNodeFunc))
 
 	cmd := cli.PrepareBaseCmd(rootCmd, "CMT", os.ExpandEnv(filepath.Join("$HOME", cfg.DefaultCometDir)))
 	if err := cmd.Execute(); err != nil {

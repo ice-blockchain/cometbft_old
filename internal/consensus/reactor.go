@@ -8,19 +8,19 @@ import (
 	"sync/atomic"
 	"time"
 
-	cmtcons "github.com/cometbft/cometbft/api/cometbft/consensus/v1"
-	"github.com/cometbft/cometbft/internal/bits"
-	cstypes "github.com/cometbft/cometbft/internal/consensus/types"
-	cmtevents "github.com/cometbft/cometbft/internal/events"
-	cmtrand "github.com/cometbft/cometbft/internal/rand"
-	cmtjson "github.com/cometbft/cometbft/libs/json"
-	"github.com/cometbft/cometbft/libs/log"
-	cmtsync "github.com/cometbft/cometbft/libs/sync"
-	"github.com/cometbft/cometbft/p2p"
-	sm "github.com/cometbft/cometbft/state"
-	"github.com/cometbft/cometbft/types"
-	cmterrors "github.com/cometbft/cometbft/types/errors"
-	cmttime "github.com/cometbft/cometbft/types/time"
+	cmtcons "github.com/ice-blockchain/cometbft/api/cometbft/consensus/v1"
+	"github.com/ice-blockchain/cometbft/internal/bits"
+	cstypes "github.com/ice-blockchain/cometbft/internal/consensus/types"
+	cmtevents "github.com/ice-blockchain/cometbft/internal/events"
+	cmtrand "github.com/ice-blockchain/cometbft/internal/rand"
+	cmtjson "github.com/ice-blockchain/cometbft/libs/json"
+	"github.com/ice-blockchain/cometbft/libs/log"
+	cmtsync "github.com/ice-blockchain/cometbft/libs/sync"
+	"github.com/ice-blockchain/cometbft/p2p"
+	sm "github.com/ice-blockchain/cometbft/state"
+	"github.com/ice-blockchain/cometbft/types"
+	cmterrors "github.com/ice-blockchain/cometbft/types/errors"
+	cmttime "github.com/ice-blockchain/cometbft/types/time"
 )
 
 const (
@@ -74,6 +74,11 @@ func NewReactor(consensusState *State, waitSync bool, options ...ReactorOption) 
 	}
 
 	return conR
+}
+
+// GetState returns a pointer to the consensus state instance.
+func (conR *Reactor) GetState() *State {
+	return conR.conS
 }
 
 // OnStart implements BaseService by subscribing to events, which later will be
@@ -409,6 +414,12 @@ func (conR *Reactor) SetEventBus(b *types.EventBus) {
 // WaitSync returns whether the consensus reactor is waiting for state/block sync.
 func (conR *Reactor) WaitSync() bool {
 	return conR.waitSync.Load()
+}
+
+// SetPrivValidator overwrites the consensus state priv validator instance.
+// CAUTION: This method is used in unit tests to reset the PrivValidatorState.
+func (conR *Reactor) SetPrivValidator(pv types.PrivValidator) {
+	conR.conS.SetPrivValidator(pv)
 }
 
 // --------------------------------------

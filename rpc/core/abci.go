@@ -3,11 +3,11 @@ package core
 import (
 	"context"
 
-	abci "github.com/cometbft/cometbft/abci/types"
-	"github.com/cometbft/cometbft/libs/bytes"
-	"github.com/cometbft/cometbft/proxy"
-	ctypes "github.com/cometbft/cometbft/rpc/core/types"
-	rpctypes "github.com/cometbft/cometbft/rpc/jsonrpc/types"
+	abci "github.com/ice-blockchain/cometbft/abci/types"
+	"github.com/ice-blockchain/cometbft/libs/bytes"
+	"github.com/ice-blockchain/cometbft/proxy"
+	ctypes "github.com/ice-blockchain/cometbft/rpc/core/types"
+	rpctypes "github.com/ice-blockchain/cometbft/rpc/jsonrpc/types"
 )
 
 // ABCIQuery queries the application for some information.
@@ -19,7 +19,11 @@ func (env *Environment) ABCIQuery(
 	height int64,
 	prove bool,
 ) (*ctypes.ResultABCIQuery, error) {
-	resQuery, err := env.ProxyAppQuery.Query(context.TODO(), &abci.QueryRequest{
+	// Inject the ChainID for access in ABCI
+	ctx := context.TODO()
+	ctx = context.WithValue(ctx, "ChainID", env.GenDoc.ChainID)
+
+	resQuery, err := env.ProxyAppQuery.Query(ctx, &abci.QueryRequest{
 		Path:   path,
 		Data:   data,
 		Height: height,
@@ -35,7 +39,11 @@ func (env *Environment) ABCIQuery(
 // ABCIInfo gets some info about the application.
 // More: https://docs.cometbft.com/main/rpc/#/ABCI/abci_info
 func (env *Environment) ABCIInfo(_ *rpctypes.Context) (*ctypes.ResultABCIInfo, error) {
-	resInfo, err := env.ProxyAppQuery.Info(context.TODO(), proxy.InfoRequest)
+	// Inject the ChainID for access in ABCI
+	ctx := context.TODO()
+	ctx = context.WithValue(ctx, "ChainID", env.GenDoc.ChainID)
+
+	resInfo, err := env.ProxyAppQuery.Info(ctx, proxy.InfoRequest)
 	if err != nil {
 		return nil, err
 	}

@@ -2,16 +2,16 @@ package digitalocean
 
 import (
 	"context"
-	"errors"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 
-	e2e "github.com/cometbft/cometbft/test/e2e/pkg"
-	"github.com/cometbft/cometbft/test/e2e/pkg/exec"
-	"github.com/cometbft/cometbft/test/e2e/pkg/infra"
+	e2e "github.com/ice-blockchain/cometbft/test/e2e/pkg"
+	"github.com/ice-blockchain/cometbft/test/e2e/pkg/exec"
+	"github.com/ice-blockchain/cometbft/test/e2e/pkg/infra"
 )
 
 var _ infra.Provider = (*Provider)(nil)
@@ -54,11 +54,6 @@ func (p Provider) StartNodes(ctx context.Context, nodes ...*e2e.Node) error {
 	return execAnsible(ctx, p.Testnet.Dir, playbookFile, nodeIPs)
 }
 
-// Currently unsupported.
-func (Provider) SetLatency(_ context.Context, _ *e2e.Node) error {
-	return errors.New("SetLatency() currently unsupported for Digital Ocean")
-}
-
 func (p Provider) StopTestnet(ctx context.Context) error {
 	nodeIPs := make([]string, len(p.Testnet.Nodes))
 	for i, n := range p.Testnet.Nodes {
@@ -94,6 +89,10 @@ func (p Provider) Reconnect(ctx context.Context, _ string, ip string) error {
 func (Provider) CheckUpgraded(_ context.Context, node *e2e.Node) (string, bool, error) {
 	// Upgrade not supported yet by DO provider
 	return node.Name, false, nil
+}
+
+func (Provider) NodeIP(node *e2e.Node) net.IP {
+	return node.ExternalIP
 }
 
 func (p Provider) writePlaybook(yaml, playbook string) error {

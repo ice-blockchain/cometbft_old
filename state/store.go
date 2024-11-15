@@ -10,14 +10,14 @@ import (
 	"github.com/google/orderedcode"
 
 	dbm "github.com/cometbft/cometbft-db"
-	abci "github.com/cometbft/cometbft/abci/types"
-	cmtstate "github.com/cometbft/cometbft/api/cometbft/state/v1"
-	cmtproto "github.com/cometbft/cometbft/api/cometbft/types/v1"
-	cmtos "github.com/cometbft/cometbft/internal/os"
-	"github.com/cometbft/cometbft/libs/log"
-	cmtmath "github.com/cometbft/cometbft/libs/math"
-	"github.com/cometbft/cometbft/libs/metrics"
-	"github.com/cometbft/cometbft/types"
+	abci "github.com/ice-blockchain/cometbft/abci/types"
+	cmtstate "github.com/ice-blockchain/cometbft/api/cometbft/state/v1"
+	cmtproto "github.com/ice-blockchain/cometbft/api/cometbft/types/v1"
+	cmtos "github.com/ice-blockchain/cometbft/internal/os"
+	"github.com/ice-blockchain/cometbft/libs/log"
+	cmtmath "github.com/ice-blockchain/cometbft/libs/math"
+	"github.com/ice-blockchain/cometbft/libs/metrics"
+	"github.com/ice-blockchain/cometbft/types"
 )
 
 const (
@@ -156,6 +156,18 @@ type Store interface {
 	Close() error
 }
 
+// DBStore exports the database store implementation
+type DBStore struct {
+	dbStore
+}
+
+// NewDBStore creates a [DBStore] instance using a [dbm.DB] and [StoreOptions].
+func NewDBStore(db dbm.DB, options StoreOptions) Store {
+	return &DBStore{
+		dbStore: NewStore(db, options).(dbStore),
+	}
+}
+
 // dbStore wraps a db (github.com/cometbft/cometbft-db).
 type dbStore struct {
 	db dbm.DB
@@ -186,6 +198,12 @@ type StoreOptions struct {
 }
 
 var _ Store = (*dbStore)(nil)
+var _ Store = (*DBStore)(nil)
+
+// GetDatabase returns the [dbm.DB] database adapter.
+func (dbs *dbStore) GetDatabase() dbm.DB {
+	return dbs.db
+}
 
 func IsEmpty(store dbStore) (bool, error) {
 	state, err := store.Load()
@@ -196,19 +214,6 @@ func IsEmpty(store dbStore) (bool, error) {
 }
 
 func setDBKeyLayout(store *dbStore, dbKeyLayoutVersion string) string {
-	empty, _ := IsEmpty(*store)
-	if !empty {
-		version, err := store.db.Get([]byte("version"))
-		if err != nil {
-			// WARN: This is because currently cometBFT DB does not return an error if the key does not exist
-			// If this behavior changes we need to account for that.
-			panic(err)
-		}
-		if len(version) != 0 {
-			dbKeyLayoutVersion = string(version)
-		}
-	}
-
 	switch dbKeyLayoutVersion {
 	case "v1", "":
 		store.DBKeyLayout = &v1LegacyLayout{}

@@ -14,28 +14,29 @@ import (
 	"github.com/stretchr/testify/require"
 
 	dbm "github.com/cometbft/cometbft-db"
-	abcicli "github.com/cometbft/cometbft/abci/client"
-	"github.com/cometbft/cometbft/abci/example/kvstore"
-	abci "github.com/cometbft/cometbft/abci/types"
-	cmtcons "github.com/cometbft/cometbft/api/cometbft/consensus/v1"
-	cfg "github.com/cometbft/cometbft/config"
-	"github.com/cometbft/cometbft/crypto/tmhash"
-	"github.com/cometbft/cometbft/internal/bits"
-	cstypes "github.com/cometbft/cometbft/internal/consensus/types"
-	"github.com/cometbft/cometbft/libs/bytes"
-	"github.com/cometbft/cometbft/libs/json"
-	"github.com/cometbft/cometbft/libs/log"
-	cmtsync "github.com/cometbft/cometbft/libs/sync"
-	mempl "github.com/cometbft/cometbft/mempool"
-	"github.com/cometbft/cometbft/p2p"
-	p2pmock "github.com/cometbft/cometbft/p2p/mock"
-	"github.com/cometbft/cometbft/proxy"
-	sm "github.com/cometbft/cometbft/state"
-	statemocks "github.com/cometbft/cometbft/state/mocks"
-	"github.com/cometbft/cometbft/store"
-	"github.com/cometbft/cometbft/types"
-	cmterrors "github.com/cometbft/cometbft/types/errors"
-	cmttime "github.com/cometbft/cometbft/types/time"
+	abcicli "github.com/ice-blockchain/cometbft/abci/client"
+	"github.com/ice-blockchain/cometbft/abci/example/kvstore"
+	abci "github.com/ice-blockchain/cometbft/abci/types"
+	cmtcons "github.com/ice-blockchain/cometbft/api/cometbft/consensus/v1"
+	cfg "github.com/ice-blockchain/cometbft/config"
+	"github.com/ice-blockchain/cometbft/crypto/tmhash"
+	"github.com/ice-blockchain/cometbft/internal/bits"
+	cstypes "github.com/ice-blockchain/cometbft/internal/consensus/types"
+	cmtrand "github.com/ice-blockchain/cometbft/internal/rand"
+	"github.com/ice-blockchain/cometbft/libs/bytes"
+	"github.com/ice-blockchain/cometbft/libs/json"
+	"github.com/ice-blockchain/cometbft/libs/log"
+	cmtsync "github.com/ice-blockchain/cometbft/libs/sync"
+	mempl "github.com/ice-blockchain/cometbft/mempool"
+	"github.com/ice-blockchain/cometbft/p2p"
+	p2pmock "github.com/ice-blockchain/cometbft/p2p/mock"
+	"github.com/ice-blockchain/cometbft/proxy"
+	sm "github.com/ice-blockchain/cometbft/state"
+	statemocks "github.com/ice-blockchain/cometbft/state/mocks"
+	"github.com/ice-blockchain/cometbft/store"
+	"github.com/ice-blockchain/cometbft/types"
+	cmterrors "github.com/ice-blockchain/cometbft/types/errors"
+	cmttime "github.com/ice-blockchain/cometbft/types/time"
 )
 
 // ----------------------------------------------
@@ -1113,4 +1114,41 @@ func TestMarshalJSONPeerState(t *testing.T) {
 			"votes":"0",
 			"block_parts":"0"}
 		}`, string(data))
+}
+
+func TestVoteMessageValidateBasic(t *testing.T) {
+	cs, vss := randState(2)
+	chainID := cs.state.ChainID
+
+	randBytes := cmtrand.Bytes(tmhash.Size)
+	blockID := types.BlockID{
+		Hash: randBytes,
+		PartSetHeader: types.PartSetHeader{
+			Total: 1,
+			Hash:  randBytes,
+		},
+	}
+	vote := signVote(vss[1], types.PrecommitType, chainID, blockID, true)
+
+	testCases := []struct {
+		malleateFn func(*VoteMessage)
+		expErr     string
+	}{
+		{func(_ *VoteMessage) {}, ""},
+		{func(msg *VoteMessage) { msg.Vote.ValidatorIndex = -1 }, "negative ValidatorIndex"},
+		// INVALID, but passes ValidateBasic, since the method does not know the number of active validators
+		{func(msg *VoteMessage) { msg.Vote.ValidatorIndex = 1000 }, ""},
+	}
+
+	for i, tc := range testCases {
+		t.Run(fmt.Sprintf("#%d", i), func(t *testing.T) {
+			msg := &VoteMessage{vote}
+
+			tc.malleateFn(msg)
+			err := msg.ValidateBasic()
+			if tc.expErr != "" && assert.Error(t, err) { //nolint:testifylint // require.Error doesn't work with the conditional here
+				assert.Contains(t, err.Error(), tc.expErr)
+			}
+		})
+	}
 }

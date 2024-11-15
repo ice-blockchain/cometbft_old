@@ -6,20 +6,27 @@ import (
 	"fmt"
 	"reflect"
 
-	tmp2p "github.com/cometbft/cometbft/api/cometbft/p2p/v1"
-	cmtstrings "github.com/cometbft/cometbft/internal/strings"
-	cmtbytes "github.com/cometbft/cometbft/libs/bytes"
-	"github.com/cometbft/cometbft/version"
+	tmp2p "github.com/ice-blockchain/cometbft/api/cometbft/p2p/v1"
+	cmtstrings "github.com/ice-blockchain/cometbft/internal/strings"
+	cmtbytes "github.com/ice-blockchain/cometbft/libs/bytes"
+	"github.com/ice-blockchain/cometbft/version"
 )
 
 const (
 	maxNodeInfoSize = 10240 // 10KB
-	maxNumChannels  = 16    // plenty of room for upgrades, for now
+
+	// TODO(midas): Max number of channels is per-node.
+	maxNumChannels = 16 // plenty of room for upgrades, for now
 )
 
 // Max size of the NodeInfo struct.
 func MaxNodeInfoSize() int {
 	return maxNodeInfoSize
+}
+
+// Max number of channels
+func MaxNumChannels() int {
+	return maxNumChannels
 }
 
 // -------------------------------------------------------------
@@ -28,6 +35,7 @@ func MaxNodeInfoSize() int {
 // and determines if we're compatible.
 type NodeInfo interface {
 	ID() ID
+	GetChannels() cmtbytes.HexBytes
 	nodeInfoAddress
 	nodeInfoTransport
 }
@@ -104,6 +112,11 @@ type DefaultNodeInfoOther struct {
 // ID returns the node's peer ID.
 func (info DefaultNodeInfo) ID() ID {
 	return info.DefaultNodeID
+}
+
+// GetChannels returns the node's channels.
+func (info DefaultNodeInfo) GetChannels() cmtbytes.HexBytes {
+	return info.Channels
 }
 
 // Validate checks the self-reported DefaultNodeInfo is safe.

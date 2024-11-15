@@ -12,20 +12,20 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"github.com/cometbft/cometbft/abci/example/kvstore"
-	abci "github.com/cometbft/cometbft/abci/types"
-	abcimocks "github.com/cometbft/cometbft/abci/types/mocks"
-	cmtproto "github.com/cometbft/cometbft/api/cometbft/types/v1"
-	"github.com/cometbft/cometbft/crypto/tmhash"
-	cstypes "github.com/cometbft/cometbft/internal/consensus/types"
-	cmtrand "github.com/cometbft/cometbft/internal/rand"
-	"github.com/cometbft/cometbft/internal/test"
-	cmtbytes "github.com/cometbft/cometbft/libs/bytes"
-	"github.com/cometbft/cometbft/libs/log"
-	"github.com/cometbft/cometbft/libs/protoio"
-	cmtpubsub "github.com/cometbft/cometbft/libs/pubsub"
-	p2pmock "github.com/cometbft/cometbft/p2p/mock"
-	"github.com/cometbft/cometbft/types"
+	"github.com/ice-blockchain/cometbft/abci/example/kvstore"
+	abci "github.com/ice-blockchain/cometbft/abci/types"
+	abcimocks "github.com/ice-blockchain/cometbft/abci/types/mocks"
+	cmtproto "github.com/ice-blockchain/cometbft/api/cometbft/types/v1"
+	"github.com/ice-blockchain/cometbft/crypto/tmhash"
+	cstypes "github.com/ice-blockchain/cometbft/internal/consensus/types"
+	cmtrand "github.com/ice-blockchain/cometbft/internal/rand"
+	"github.com/ice-blockchain/cometbft/internal/test"
+	cmtbytes "github.com/ice-blockchain/cometbft/libs/bytes"
+	"github.com/ice-blockchain/cometbft/libs/log"
+	"github.com/ice-blockchain/cometbft/libs/protoio"
+	cmtpubsub "github.com/ice-blockchain/cometbft/libs/pubsub"
+	p2pmock "github.com/ice-blockchain/cometbft/p2p/mock"
+	"github.com/ice-blockchain/cometbft/types"
 )
 
 /*
@@ -1367,7 +1367,7 @@ func TestState_MissingProposalValidBlockReceivedTimeout(t *testing.T) {
 	assert.Equal(t, rs.ValidBlock.Hash(), blockID.Hash)
 
 	// Since we didn't see the round's Proposal, we should prevote nil.
-	// NOTE: introduced by https://github.com/cometbft/cometbft/pull/1203.
+	// NOTE: introduced by https://github.com/ice-blockchain/cometbft/pull/1203.
 	// In branches v0.{34,37,38}.x, the node prevotes for the valid block.
 	ensurePrevote(voteCh, height, round)
 	validatePrevote(t, cs1, round, vss[0], nil)
@@ -2570,6 +2570,38 @@ func TestVoteExtensionEnableHeight(t *testing.T) {
 			m.AssertExpectations(t)
 		})
 	}
+}
+
+// TestStateDoesntCrashOnInvalidVote tests that the state does not crash when
+// receiving an invalid vote. In particular, one with the incorrect
+// ValidatorIndex.
+func TestStateDoesntCrashOnInvalidVote(t *testing.T) {
+	cs, vss := randState(2)
+	height, round, chainID := cs.Height, cs.Round, cs.state.ChainID
+	// create dummy peer
+	peer := p2pmock.NewPeer(nil)
+
+	startTestRound(cs, height, round)
+
+	randBytes := cmtrand.Bytes(tmhash.Size)
+	blockID := types.BlockID{
+		Hash: randBytes,
+	}
+
+	vote := signVote(vss[1], types.PrecommitType, chainID, blockID, true)
+	// Non-existent validator index
+	vote.ValidatorIndex = int32(len(vss))
+
+	voteMessage := &VoteMessage{vote}
+	assert.NotPanics(t, func() {
+		cs.handleMsg(msgInfo{voteMessage, peer.ID(), time.Time{}})
+	})
+
+	added, err := cs.AddVote(vote, peer.ID())
+	assert.False(t, added)
+	assert.NoError(t, err)
+	// TODO: uncomment once we punish peer and return an error
+	// assert.Equal(t, ErrInvalidVote{Reason: "ValidatorIndex 2 is out of bounds [0, 2)"}, err)
 }
 
 // 4 vals, 3 Nil Precommits at P0
